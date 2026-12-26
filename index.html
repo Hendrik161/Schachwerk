@@ -390,7 +390,7 @@ Public License instead of this License.
  let game=null,level='Leicht',mode='play',selected=null,legal=[],last=[],started=false,thinking=false,botTimer=null,editorMode=false,editorBoard=null,editorSelected=null,editorRemoveMode=false,dragState=null,suppressBoardClick=false,activeEmote=null,lastPlayerPractice=null,openingPractice=false,onlinePeer=null,onlineConnection=null,onlineGame=false,onlineMyColor='w',onlineOpponent='Freund',onlineDrawModal=null,profilePeer=null,profileCode='',gamePlayerColor='w';
  const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2100)};let pendingPromotion=null;const promotionModal=document.createElement('div');promotionModal.className='modal promotion-modal';promotionModal.innerHTML='<div class="modal-card"><h2 style="font:700 20px Manrope;margin:0">Bauer umwandeln</h2><p>Wähle deine neue Figur.</p><div class="promotion-options"><button data-promote="q">♕<span>Dame</span></button><button data-promote="r">♖<span>Turm</span></button><button data-promote="b">♗<span>Läufer</span></button><button data-promote="n">♘<span>Springer</span></button></div></div>';document.body.append(promotionModal);const checkmateModal=document.createElement('div');checkmateModal.className='modal checkmate-modal';checkmateModal.innerHTML='<div class="modal-card"><h2 class="checkmate-word">Checkmate!</h2><p id="checkmate-message"></p><button id="return-to-editor">Zurück zum Aufstellen</button></div>';document.body.append(checkmateModal);const emoteLayer=document.createElement('div');emoteLayer.className='emote-layer';$('.board-wrap').append(emoteLayer);const emoteButton=document.createElement('button');emoteButton.className='emote-trigger';emoteButton.textContent='☻ Emotes';document.body.append(emoteButton);const emotePicker=document.createElement('div');emotePicker.className='emote-picker';document.body.append(emotePicker);const emotes=[{name:'PAG',image:'https://cdn.frankerfacez.com/emote/752969/4'},...['😂','😮','🔥','👍','💀','😎','👀','🤔','😭','🧠','🥶'].map(emoji=>({name:emoji,emoji}))];emotes.forEach(emote=>{const choice=document.createElement('button');choice.className='emote-choice';choice.setAttribute('aria-label',emote.name);if(emote.image){const img=document.createElement('img');img.src=emote.image;img.alt='PAG Twitch-Emote';img.onerror=()=>{choice.innerHTML='<span class="pag-fallback">PAG</span>'};choice.append(img)}else choice.textContent=emote.emoji;choice.addEventListener('click',()=>{activeEmote=emote;emotePicker.classList.remove('open');toast(`Tippe auf ein Feld für ${emote.name}.`)});emotePicker.append(choice)});emoteButton.addEventListener('click',()=>emotePicker.classList.toggle('open'));
  function draw(){if(!game)return;boardEl.innerHTML='';const b=game.board();for(let r=0;r<8;r++)for(let c=0;c<8;c++){const sq=String.fromCharCode(97+c)+(8-r),p=b[r][c],el=document.createElement('button');el.className='sq '+((r+c)%2?'dark':'light');el.dataset.square=sq;el.setAttribute('aria-label',sq+(p?` ${p.color==='w'?'weißer':'schwarzer'} ${p.type}`:''));if(last.includes(sq))el.classList.add('last');if(selected===sq)el.classList.add('selected');if(legal.some(m=>m.to===sq))el.classList.add(p?'capture':'legal');if(p){const span=document.createElement('span');span.className='piece '+(p.color==='w'?'white-piece':'black-piece');span.innerHTML=pieceImage(p.color+p.type);el.append(span)}el.addEventListener('click',()=>clickSquare(sq));boardEl.append(el)}$('#turn-text').textContent=game.game_over()?resultText():started?(game.turn()==='w'?'Du bist am Zug':'Bot denkt nach …'):'Bereit zum Spielen';$('#turn-dot').style.background=game.turn()==='w'?'var(--green)':'var(--gold)'}
-function completePlayerMove(from,to,promotion='q'){const before=game.fen();let move=game.move({from,to,promotion});pendingPromotion=null;promotionModal.classList.remove('open');if(!move)return;lastPlayerPractice={fen:before,from,to,promotion:move.promotion||'q'};last=[move.from,move.to];selected=null;legal=[];draw();afterPlayer(move)}function clickSquare(sq){if(activeEmote&&started&&!editorMode){let sticker=document.createElement('div');sticker.className='emote-sticker';sticker.style.gridColumn=String(sq.charCodeAt(0)-96);sticker.style.gridRow=String(9-Number(sq[1]));if(activeEmote.image){let img=document.createElement('img');img.src=activeEmote.image;img.alt='PAG';img.onerror=()=>{sticker.innerHTML='<span class="pag-fallback">PAG</span>'};sticker.append(img)}else sticker.textContent=activeEmote.emoji;emoteLayer.append(sticker);activeEmote=null;emotePicker.classList.remove('open');return}const myColor=onlineGame?onlineMyColor:gamePlayerColor;if(!game||!started||thinking||game.game_over()||game.turn()!==myColor)return;const p=game.get(sq);if(selected&&legal.some(m=>m.to===sq)){if(legal.some(m=>m.to===sq&&m.promotion)){pendingPromotion={from:selected,to:sq};promotionModal.classList.add('open');return}completePlayerMove(selected,sq);return}if(p&&p.color===myColor){selected=sq;legal=game.moves({square:sq,verbose:true});draw()}else{selected=null;legal=[];draw()}}
+function completePlayerMove(from,to,promotion='q'){const before=game.fen();let move=game.move({from,to,promotion});pendingPromotion=null;promotionModal.classList.remove('open');if(!move)return;lastPlayerPractice={fen:before,from,to,promotion:move.promotion||'q'};last=[move.from,move.to];selected=null;legal=[];draw();afterPlayer(move)}function clickSquare(sq){if(activeEmote&&started&&!editorMode){let sticker=document.createElement('div');sticker.className='emote-sticker';sticker.style.gridColumn=String(sq.charCodeAt(0)-96);sticker.style.gridRow=String(9-Number(sq[1]));if(activeEmote.image){let img=document.createElement('img');img.src=activeEmote.image;img.alt='PAG';img.onerror=()=>{sticker.innerHTML='<span class="pag-fallback">PAG</span>'};sticker.append(img)}else sticker.textContent=activeEmote.emoji;emoteLayer.append(sticker);activeEmote=null;emotePicker.classList.remove('open');return}const myColor=onlineGame?onlineMyColor:gamePlayerColor;if(!game||!started||thinking||game.game_over()||game.turn()!==myColor)return;const p=game.get(sq);const castle=castleForRook(sq);if(castle){completePlayerMove(selected,castle.to);return}if(selected&&legal.some(m=>m.to===sq)){if(legal.some(m=>m.to===sq&&m.promotion)){pendingPromotion={from:selected,to:sq};promotionModal.classList.add('open');return}completePlayerMove(selected,sq);return}if(p&&p.color===myColor){selected=sq;legal=game.moves({square:sq,verbose:true});draw()}else{selected=null;legal=[];draw()}}
  function learningFeedback(move){const pieceName={p:'Bauer',n:'Springer',b:'Läufer',r:'Turm',q:'Dame',k:'König'}[move.piece];if(game.in_check())return'Gut: Dein Zug setzt den gegnerischen König unter Schach. Überlege schon, welche Antworten er hat.';if(move.flags.includes('k')||move.flags.includes('q'))return'Sehr gut: Mit der Rochade bringst du deinen König in Sicherheit und entwickelst den Turm.';const replies=game.moves({verbose:true}),threat=replies.find(reply=>reply.to===move.to&&reply.captured);if(threat)return`Verbesserbar: Dein ${pieceName} auf ${move.to} ist angreifbar. Prüfe, ob du ihn decken oder auf ein sichereres Feld ziehen kannst.`;if(move.captured)return`Gut: Dein ${pieceName} hat eine gegnerische Figur geschlagen. Achte darauf, ob deine Figur gedeckt ist.`;if((move.piece==='n'||move.piece==='b')&&game.history().length<12)return`Gut: Du entwickelst deinen ${pieceName}. Figuren im Zentrum haben mehr Einfluss.`;if(move.piece==='p'&&['d4','e4','d5','e5'].includes(move.to))return'Gut: Du besetzt das Zentrum und schaffst Platz für deine Figuren.';if(move.piece==='q'&&game.history().length<10)return'Verbesserbar: Die Dame kommt früh ins Spiel und kann angegriffen werden. Entwickle erst Springer und Läufer.';if(move.piece==='k')return'Verbesserbar: Der König steht noch im Zentrum. Überlege, ob du bald rochieren kannst.';return`Solider Zug mit deinem ${pieceName}. Prüfe, welche gegnerischen Figuren jetzt deine Figur angreifen können.`}
  function repeatLastLessonMove(){if(mode!=='learn'||!lastPlayerPractice)return;clearTimeout(botTimer);const practice=lastPlayerPractice,replay=new Chess();try{if(!replay.load(practice.fen)){toast('Dieser Zug kann nicht wiederholt werden.');return}}catch{toast('Dieser Zug kann nicht wiederholt werden.');return}game=replay;started=true;thinking=false;selected=practice.from;legal=game.moves({square:practice.from,verbose:true});last=[];draw();const card=document.querySelector('.lesson-feedback');if(card)card.querySelector('span').textContent=`Spiele den Zug ${practice.from}–${practice.to} noch einmal.`;toast(`Wähle ${practice.to}, um den Zug zu wiederholen.`)}
  function showLessonFeedback(message){let card=document.querySelector('.lesson-feedback');if(!card){card=document.createElement('div');card.className='lesson-feedback';card.innerHTML='<b>Coach-Bot</b><span></span><button type="button">↺ Zug wiederholen</button>';card.querySelector('button').addEventListener('click',repeatLastLessonMove);document.body.append(card)}card.querySelector('span').textContent=message;card.querySelector('button').style.display=lastPlayerPractice?'':'none';card.classList.add('show');clearTimeout(card.hideTimer);card.hideTimer=setTimeout(()=>card.classList.remove('show'),12000)}
@@ -466,23 +466,24 @@ function finishByChoice(message){clearTimeout(botTimer);thinking=false;openingPr
      ghost.style.transform='translate3d('+r.left+'px,'+r.top+'px,0) scale(1)';
      document.body.append(ghost);d.ghost=ghost;d.cell.classList.add('drag-origin','selected');
      selected=d.from;legal=game.moves({square:selected,verbose:true});
-     legal.forEach(m=>{const cell=boardEl.querySelector('[data-square="'+m.to+'"]');if(cell)cell.classList.add(game.get(m.to)?'capture':'legal')});
+     legal.forEach(m=>{const cell=boardEl.querySelector('[data-square="'+m.to+'"]');if(cell)cell.classList.add(game.get(m.to)?'capture':'legal')});markCastleRooks();
    }
    if(e.cancelable)e.preventDefault();
    const x=d.left+e.clientX-d.x,y=d.top+e.clientY-d.y;
-   d.ghost.style.transform='translate3d('+x+'px,'+y+'px,0) scale(1.12)';
+   d.ghost.style.transform='translate3d('+x+'px,'+y+'px,0) scale(0.92)';
  },{passive:false});
  document.addEventListener('pointerup',e=>{
    const d=dragState;if(!d||d.id!==e.pointerId)return;dragState=null;
    if(!d.moved)return;
    suppressBoardClick=true;setTimeout(()=>{suppressBoardClick=false},250);
    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');
-   const square=target?.dataset.square;
-   if(target&&boardEl.contains(target)&&legal.some(m=>m.to===square)){
+   const square=target?.dataset.square,castle=castleForRook(square);
+   if(target&&boardEl.contains(target)&&(castle||legal.some(m=>m.to===square))){
      d.cell.classList.remove('drag-origin');
      clickSquare(square);
-     const arrival=boardEl.querySelector('[data-square="'+square+'"]');
-     settlePieceDrag(d,arrival,Boolean(arrival?.querySelector('.piece')&&game.get(square)?.color===(onlineGame?onlineMyColor:gamePlayerColor)));
+     const destination=castle?castle.to:square;
+     const arrival=boardEl.querySelector('[data-square="'+destination+'"]');
+     settlePieceDrag(d,arrival,Boolean(arrival?.querySelector('.piece')&&game.get(destination)?.color===(onlineGame?onlineMyColor:gamePlayerColor)));
    }else{
      selected=null;legal=[];draw();
      settlePieceDrag(d,boardEl.querySelector('[data-square="'+d.from+'"]'),false);
@@ -567,6 +568,32 @@ function initGameHud(){
  }
  const drawBeforeCheckIndicator=draw;
  draw=function(){const result=drawBeforeCheckIndicator();updateCheckIndicator();return result};
+
+ // Rochade über das Zielfeld des Königs oder über den beteiligten Turm.
+ function castleForRook(square){
+   if(!square||!selected||!game||game.get(selected)?.type!=='k')return null;
+   const king=game.get(selected),rook=game.get(square);
+   if(rook?.type!=='r'||rook.color!==king.color)return null;
+   return legal.find(m=>m.piece==='k'&&
+     ((m.flags.includes('k')&&square==='h'+selected[1])||
+      (m.flags.includes('q')&&square==='a'+selected[1])))||null;
+ }
+ function markCastleRooks(){
+   boardEl.querySelectorAll('.castle-rook').forEach(el=>el.classList.remove('castle-rook'));
+   if(!selected)return;
+   for(const move of legal){
+     if(move.piece!=='k')continue;
+     const file=move.flags.includes('k')?'h':move.flags.includes('q')?'a':null;
+     if(!file)continue;
+     const el=boardEl.querySelector('[data-square="'+file+selected[1]+'"]');
+     if(el){el.classList.add('castle-rook');el.title='Rochade – König auf diesen Turm ziehen oder Turm anklicken'}
+   }
+ }
+ const castleStyle=document.createElement('style');
+ castleStyle.textContent='#board .sq.castle-rook:after{content:"";position:absolute;inset:7%;border:3px dashed #b7ef70;border-radius:20%;pointer-events:none;z-index:2;box-shadow:0 0 7px #78ae45aa}';
+ document.head.append(castleStyle);
+ const drawBeforeCastleMarks=draw;
+ draw=function(){const result=drawBeforeCastleMarks();markCastleRooks();return result};
 
 })();
 </script>
