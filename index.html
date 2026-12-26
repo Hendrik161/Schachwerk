@@ -420,7 +420,79 @@ function finishByChoice(message){clearTimeout(botTimer);thinking=false;openingPr
  function leaveEditor(){editorMode=false;editorBoard=null;editorSelected=null;editorRemoveMode=false;started=false;document.body.classList.remove('board-only','editing');game=new Chess();document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x.dataset.mode==='play'));mode='play';$('#start').innerHTML='Partie starten&nbsp; →';$('#board-title').textContent='Dein Spielbrett';draw()}
  function offerDraw(){clearTimeout(botTimer);$('#exit-modal').classList.remove('open');$('#draw-title').textContent='Remis angeboten';$('#draw-message').textContent='Der Bot überlegt, ob er das Remis annimmt …';$('#draw-close').style.display='none';$('#draw-modal').classList.add('open');botTimer=setTimeout(()=>{let material={p:1,n:3,b:3,r:5,q:9,k:0},balance=0;game.board().flat().forEach(p=>{if(p)balance+=(p.color==='b'?1:-1)*material[p.type]});let chance={Leicht:.76,Anfänger:.62,Gut:.46,Schwer:.3,Boss:.18}[level];if(balance< -1)chance+=.22;if(balance>2)chance-=.24;if(game.in_check())chance+=.12;let accepted=Math.random()<Math.max(.05,Math.min(.95,chance));$('#draw-title').textContent=accepted?'Remis angenommen':'Remis abgelehnt';$('#draw-message').textContent=accepted?'Der Bot nimmt dein Remisangebot an. Die Partie endet unentschieden.':'Der Bot möchte weiterspielen und lehnt das Remisangebot ab.';$('#draw-close').textContent=accepted?'Ins Hauptmenü':'Zurück zur Partie';$('#draw-close').style.display='block';$('#draw-close').dataset.accepted=accepted?'true':'false'},900)}
  const setupTab=document.createElement('button');setupTab.dataset.mode='setup';setupTab.textContent='Selbst Aufstellen';$('.mode-tabs').append(setupTab);setupTab.addEventListener('click',()=>setTimeout(()=>{$('#start').innerHTML='Brett aufstellen&nbsp; →';$('#board-title').textContent='Stellung aufbauen';$('#coach-text').textContent='Wähle Brett aufstellen und verschiebe die Figuren frei.'},0));const editorPlay=document.createElement('button');editorPlay.id='editor-play';editorPlay.className='editor-play';editorPlay.textContent='Gegen Bot spielen →';document.body.append(editorPlay);editorPlay.addEventListener('click',startFromEditor);const editorRemove=document.createElement('button');editorRemove.id='editor-remove';editorRemove.className='editor-remove';editorRemove.textContent='Figur entfernen';document.body.append(editorRemove);editorRemove.addEventListener('click',()=>{editorRemoveMode=!editorRemoveMode;editorSelected=null;editorRemove.classList.toggle('active',editorRemoveMode);editorRemove.textContent=editorRemoveMode?'Entfernen: AN':'Figur entfernen';toast(editorRemoveMode?'Tippe auf die Figur, die du entfernen möchtest.':'Figuren verschieben ist wieder aktiv.')});emotePicker.addEventListener('click',()=>{if(activeEmote)showSideEmote(activeEmote)});$('#exit-game').addEventListener('click',()=>{activeEmote=null;emotePicker.classList.remove('open')});promotionModal.addEventListener('click',e=>{let b=e.target.closest('[data-promote]');if(b&&pendingPromotion)completePlayerMove(pendingPromotion.from,pendingPromotion.to,b.dataset.promote)});$('#return-to-editor').addEventListener('click',()=>checkmateModal.classList.remove('open'));$('#start').addEventListener('click',e=>{if(mode==='setup'){e.stopImmediatePropagation();startEditor()}},true);$('#exit-game').addEventListener('click',e=>{if(editorMode){e.stopImmediatePropagation();leaveEditor()}},true);
- boardEl.addEventListener('pointerdown',e=>{const myColor=onlineGame?onlineMyColor:gamePlayerColor;if(editorMode||!started||thinking||game.game_over()||game.turn()!==myColor)return;let cell=e.target.closest('.sq'),from=cell&&cell.dataset.square,piece=from&&game.get(from);if(piece&&piece.color===myColor)dragState={from,x:e.clientX,y:e.clientY,moved:false}});document.addEventListener('pointermove',e=>{if(!dragState||dragState.moved||Math.hypot(e.clientX-dragState.x,e.clientY-dragState.y)<8)return;dragState.moved=true;selected=dragState.from;legal=game.moves({square:selected,verbose:true});boardEl.querySelector(`[data-square="${selected}"]`)?.classList.add('selected');legal.forEach(m=>{let cell=boardEl.querySelector(`[data-square="${m.to}"]`);if(cell)cell.classList.add(game.get(m.to)?'capture':'legal')})});document.addEventListener('pointerup',e=>{if(!dragState)return;let drag=dragState;dragState=null;if(!drag.moved)return;suppressBoardClick=true;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');if(target&&legal.some(m=>m.to===target.dataset.square))clickSquare(target.dataset.square);else{selected=null;legal=[];draw()}setTimeout(()=>{suppressBoardClick=false},500)});boardEl.addEventListener('click',e=>{if(suppressBoardClick){e.preventDefault();e.stopImmediatePropagation()}},true);
+ const dragStyle=document.createElement('style');
+ dragStyle.textContent=[
+ 'body.board-only #board .sq{touch-action:none}',
+ '#board .drag-origin .piece{opacity:.2}',
+ '#board .drag-arrival .piece{opacity:0}',
+ '.piece-drag-preview{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;user-select:none;display:grid;place-items:center;filter:drop-shadow(0 7px 5px #0007);will-change:transform;transition:transform 55ms ease-out}',
+ '.piece-drag-preview .piece{width:100%;height:100%;display:grid;place-items:center;filter:none}',
+ '@media(prefers-reduced-motion:reduce){.piece-drag-preview{transition:none}}'
+ ].join('');
+ document.head.append(dragStyle);
+ function clearPieceDrag(drag){
+   drag?.ghost?.remove();
+   boardEl.querySelectorAll('.drag-origin,.drag-arrival').forEach(el=>el.classList.remove('drag-origin','drag-arrival'));
+ }
+ function settlePieceDrag(drag,cell,hideArrival){
+   const ghost=drag.ghost;if(!ghost)return;
+   if(!cell||typeof ghost.animate!=='function'){clearPieceDrag(drag);return}
+   const r=cell.getBoundingClientRect();
+   const x=r.left+(r.width-drag.width)/2,y=r.top+(r.height-drag.height)/2;
+   const from=getComputedStyle(ghost).transform;
+   ghost.style.transition='none';
+   if(hideArrival)cell.classList.add('drag-arrival');
+   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:140;
+   const animation=ghost.animate([{transform:from},{transform:'translate3d('+x+'px,'+y+'px,0) scale(1)'}],{duration,easing:'ease-out',fill:'forwards'});
+   const finish=()=>{ghost.remove();cell.classList.remove('drag-arrival')};
+   animation.onfinish=finish;animation.oncancel=finish;
+   setTimeout(finish,duration+100);
+ }
+ boardEl.addEventListener('pointerdown',e=>{
+   const myColor=onlineGame?onlineMyColor:gamePlayerColor;
+   if(e.button!==0||dragState||editorMode||!started||thinking||!game||game.game_over()||game.turn()!==myColor)return;
+   const cell=e.target.closest('.sq'),from=cell?.dataset.square,piece=from&&game.get(from);
+   if(piece&&piece.color===myColor)dragState={from,x:e.clientX,y:e.clientY,id:e.pointerId,moved:false,cell};
+ });
+ document.addEventListener('pointermove',e=>{
+   const d=dragState;if(!d||d.id!==e.pointerId)return;
+   if(!d.moved){
+     if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;
+     const piece=d.cell.querySelector('.piece');if(!piece){dragState=null;return}
+     d.moved=true;
+     const r=d.cell.getBoundingClientRect();d.left=r.left;d.top=r.top;d.width=r.width;
+     const ghost=document.createElement('div');ghost.className='piece-drag-preview';ghost.setAttribute('aria-hidden','true');
+     ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';ghost.append(piece.cloneNode(true));
+     ghost.style.transform='translate3d('+r.left+'px,'+r.top+'px,0) scale(1)';
+     document.body.append(ghost);d.ghost=ghost;d.cell.classList.add('drag-origin','selected');
+     selected=d.from;legal=game.moves({square:selected,verbose:true});
+     legal.forEach(m=>{const cell=boardEl.querySelector('[data-square="'+m.to+'"]');if(cell)cell.classList.add(game.get(m.to)?'capture':'legal')});
+   }
+   if(e.cancelable)e.preventDefault();
+   const x=d.left+e.clientX-d.x,y=d.top+e.clientY-d.y;
+   d.ghost.style.transform='translate3d('+x+'px,'+y+'px,0) scale(1.12)';
+ },{passive:false});
+ document.addEventListener('pointerup',e=>{
+   const d=dragState;if(!d||d.id!==e.pointerId)return;dragState=null;
+   if(!d.moved)return;
+   suppressBoardClick=true;setTimeout(()=>{suppressBoardClick=false},250);
+   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');
+   const square=target?.dataset.square;
+   if(target&&boardEl.contains(target)&&legal.some(m=>m.to===square)){
+     d.cell.classList.remove('drag-origin');
+     clickSquare(square);
+     const arrival=boardEl.querySelector('[data-square="'+square+'"]');
+     settlePieceDrag(d,arrival,Boolean(arrival?.querySelector('.piece')&&game.get(square)?.color===(onlineGame?onlineMyColor:gamePlayerColor)));
+   }else{
+     selected=null;legal=[];draw();
+     settlePieceDrag(d,boardEl.querySelector('[data-square="'+d.from+'"]'),false);
+   }
+ });
+ document.addEventListener('pointercancel',e=>{
+   const d=dragState;if(!d||d.id!==e.pointerId)return;dragState=null;
+   clearPieceDrag(d);if(d.moved){selected=null;legal=[];draw()}
+ });
+ boardEl.addEventListener('click',e=>{if(suppressBoardClick){suppressBoardClick=false;e.preventDefault();e.stopImmediatePropagation()}},true);
  document.querySelectorAll('.level').forEach(el=>el.addEventListener('click',()=>{document.querySelectorAll('.level').forEach(x=>x.classList.remove('active'));el.classList.add('active');level=el.dataset.level;$('#level-desc').textContent=descriptions[level];$('#difficulty-badge').textContent=level.toUpperCase()}));document.querySelectorAll('[data-mode]').forEach(el=>el.addEventListener('click',()=>{document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('active'));el.classList.add('active');mode=el.dataset.mode;$('#start').innerHTML=mode==='learn'?'Lernpartie starten&nbsp; →':'Partie starten&nbsp; →';$('#board-title').textContent=mode==='learn'?'Lernbrett':'Dein Spielbrett';$('#board-sub').textContent=mode==='learn'?'Der Coach erklärt dir die Züge während des Spiels.':'Tippe auf eine Figur, um mögliche Züge zu sehen.';$('#coach-text').textContent=mode==='learn'?'Im Lernmodus begleitet dich der Coach während der ganzen Partie.':'Wähle eine Schwierigkeit und starte deine Partie.'}));$('#start').addEventListener('click',start);$('#exit-game').addEventListener('click',()=>$('#exit-modal').classList.add('open'));$('#continue-game').addEventListener('click',()=>$('#exit-modal').classList.remove('open'));$('#resign').addEventListener('click',()=>finishByChoice('Du hast aufgegeben. Wähle im Hauptmenü eine neue Partie.'));$('#agree-draw').addEventListener('click',offerDraw);$('#draw-close').addEventListener('click',()=>{let accepted=$('#draw-close').dataset.accepted==='true';$('#draw-modal').classList.remove('open');if(accepted)finishByChoice('Remis vereinbart. Wähle im Hauptmenü eine neue Partie.');else{toast('Der Bot hat das Remis abgelehnt.');if(game.turn()==='b')botTimer=setTimeout(botMove,350)}});$('#reset').addEventListener('click',()=>{if(started)start();else{game=new Chess();draw();$('#coach-text').textContent='Das Brett ist bereit. Starte eine Partie, wenn du möchtest.'}});$('#undo').addEventListener('click',()=>{if(!started||!game)return;if(thinking)return;game.undo();if(game.turn()==='b')game.undo();last=[];selected=null;legal=[];draw();$('#coach-text').textContent='Zug zurückgenommen. Du kannst es noch einmal versuchen.'});$('#open-lessons').addEventListener('click',()=>$('#modal').classList.add('open'));document.querySelectorAll('[data-nav]').forEach(el=>el.addEventListener('click',()=>{document.querySelectorAll('[data-nav]').forEach(x=>x.classList.remove('active'));el.classList.add('active');if(el.dataset.nav==='learn')$('#modal').classList.add('open')}));$('#close').addEventListener('click',()=>$('#modal').classList.remove('open'));$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').classList.remove('open')});$('#exit-modal').addEventListener('click',e=>{if(e.target.id==='exit-modal')$('#exit-modal').classList.remove('open')});$('#draw-modal').addEventListener('click',e=>{if(e.target.id==='draw-modal')$('#draw-modal').classList.remove('open')});document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').classList.remove('open');$('#exit-modal').classList.remove('open');$('#draw-modal').classList.remove('open')}});if(typeof Chess!=='undefined'){game=new Chess();draw()}
 initOpeningLesson();initSocialMenus();initGameHud();initOnlineMenu();initShortRoomCodes();initFriendNetworking();document.querySelector('#friends-modal .social-note').style.display='none';document.querySelector('#friend-form').style.display='none';document.querySelector('#friend-list').style.display='none';document.querySelector('.online-note').textContent='Öffnet dieselbe Spielseite auf beiden Geräten. Teilt danach den 5-stelligen Raumcode; die Partie läuft direkt zwischen euren Browsern.';
 function storedPlayerName(){try{return JSON.parse(localStorage.getItem('schachwerk-player-name'))||'Spieler'}catch{return'Spieler'}}
