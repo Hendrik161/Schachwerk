@@ -447,6 +447,55 @@ function initGameHud(){
  $('#result-rematch').addEventListener('click',()=>{if(onlineGame){if(rematchIncoming){onlineConnection?.send({type:'rematch-answer',accepted:true});resetOnlineMatch()}else if(onlineConnection?.open){rematchPending=true;onlineConnection.send({type:'rematch-offer'});$('#result-rematch').disabled=true;$('#result-message').textContent='Anfrage gesendet. Warte auf die Antwort deines Freundes.'}else{$('#result-message').textContent='Die Verbindung ist nicht mehr verfügbar.'}return}resultModal.classList.remove('open');start()});$('#result-menu').addEventListener('click',()=>{if(onlineGame&&rematchIncoming)onlineConnection?.send({type:'rematch-answer',accepted:false});resultModal.classList.remove('open');finishByChoice('Zurück im Hauptmenü.')});
  setInterval(()=>{if(started&&!editorMode&&!clockExpiredColor&&clockRunningColor){advanceClock();renderPlayers()}},100);renderPlayers()
 }
+ // Schachanzeige für die laufende Partie
+ const checkStyle=document.createElement('style');
+ checkStyle.textContent=`
+ .sq.king-in-check:not(.checkmate-square){
+   background:radial-gradient(ellipse at center,#ff5959 0%,#d63232 52%,#a61d1d 100%)!important;
+   box-shadow:inset 0 0 12px 3px #ff8888;
+   animation:kingCheckGlow 1.15s ease-in-out infinite alternate;
+ }
+ @keyframes kingCheckGlow{
+   from{box-shadow:inset 0 0 7px 2px #ff7777}
+   to{box-shadow:inset 0 0 20px 5px #ffb0a5}
+ }
+ .check-notice{
+   position:fixed;top:18px;left:50%;transform:translateX(-50%);
+   z-index:8;pointer-events:none;padding:11px 20px;border-radius:12px;
+   background:#982525;color:#fff4ef;border:1px solid #ff8b80;
+   box-shadow:0 3px 20px #f4433655;font:800 16px/1.3 Manrope,sans-serif;
+   text-align:center;white-space:nowrap;
+ }
+ .check-notice[hidden]{display:none}
+ @media(prefers-reduced-motion:reduce){.sq.king-in-check:not(.checkmate-square){animation:none}}
+ `;
+ document.head.append(checkStyle);
+ const checkNotice=document.createElement('div');
+ checkNotice.className='check-notice';checkNotice.setAttribute('role','status');
+ checkNotice.setAttribute('aria-live','polite');checkNotice.hidden=true;document.body.append(checkNotice);
+ function updateCheckIndicator(){
+   boardEl.querySelectorAll('.king-in-check').forEach(el=>el.classList.remove('king-in-check'));
+   const checked=Boolean(started&&!editorMode&&game?.in_check?.());
+   if(checked&&!game.in_checkmate()){
+     const turn=game.turn(), rows=game.board();
+     for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+       const p=rows[r][c];
+       if(p?.type==='k'&&p.color===turn){
+         const square=String.fromCharCode(97+c)+(8-r);
+         const el=boardEl.querySelector('[data-square="'+square+'"]');
+         el?.classList.add('king-in-check');
+         if(el)el.setAttribute('aria-label',el.getAttribute('aria-label')+', im Schach');
+       }
+     }
+   }
+   const mine=onlineGame?onlineMyColor:gamePlayerColor;
+   const show=checked&&game.turn()===mine&&!game.in_checkmate();
+   if(show&&checkNotice.hidden){checkNotice.hidden=false;checkNotice.textContent='Du stehst im Schach!'}
+   else if(!show){checkNotice.hidden=true;checkNotice.textContent=''}
+ }
+ const drawBeforeCheckIndicator=draw;
+ draw=function(){const result=drawBeforeCheckIndicator();updateCheckIndicator();return result};
+
 })();
 </script>
 <script>
